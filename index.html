@@ -1,0 +1,449 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <meta name="theme-color" content="#000000">
+
+    <title>Lilium Bloom</title>
+
+    <link rel="stylesheet" href="style.css">
+
+    <style>
+
+        /* Ventana de autorización */
+
+        .music-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            background: rgba(0, 0, 0, 0.85);
+            font-family: Arial, sans-serif;
+        }
+
+        .music-overlay[hidden] {
+            display: none;
+        }
+
+        .music-card {
+            width: 100%;
+            max-width: 340px;
+            padding: 35px 25px;
+            background: #100b0e;
+            border: 1px solid #63314a;
+            border-radius: 25px;
+            text-align: center;
+            color: #fff;
+            box-shadow: 0 0 35px rgba(219, 53, 119, 0.12);
+            animation: appear 0.6s ease;
+        }
+
+        .music-icon {
+            font-size: 46px;
+            color: #e88ab5;
+            margin-bottom: 20px;
+        }
+
+        .music-card h2 {
+            font-size: 23px;
+            font-weight: 500;
+            margin-bottom: 15px;
+            color: #f8e1ed;
+        }
+
+        .music-card p {
+            font-size: 14px;
+            color: #c3aab7;
+            line-height: 1.7;
+            margin-bottom: 25px;
+        }
+
+        .music-button {
+            width: 100%;
+            border: none;
+            padding: 15px 20px;
+            border-radius: 30px;
+            background: linear-gradient(
+                    135deg,
+                    #d64b91,
+                    #9d245d
+            );
+            color: white;
+            font-size: 15px;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+        }
+
+        .music-button:active {
+            transform: scale(0.96);
+        }
+
+        .skip-button {
+            display: block;
+            background: transparent;
+            border: none;
+            color: #ad899b;
+            margin: 18px auto 0;
+            font-size: 12px;
+            cursor: pointer;
+        }
+
+        @keyframes appear {
+            from {
+                opacity: 0;
+                transform: translateY(15px) scale(0.96);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .music-card {
+                animation: none;
+            }
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+<!-- Flores animadas -->
+
+<canvas id="garden"
+        role="img"
+        aria-label="Lirios rosados animados">
+</canvas>
+
+
+<!-- Música de fondo -->
+
+<audio id="backgroundMusic"
+       preload="metadata"
+       src="music/just-the-two-of-us.mp3">
+</audio>
+
+
+<!-- Ventana de autorización -->
+
+<div class="music-overlay"
+     id="musicOverlay"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="musicTitle"
+     hidden>
+
+    <div class="music-card">
+
+        <div class="music-icon">♫</div>
+
+        <h2 id="musicTitle">
+            Una pequeña sorpresa
+        </h2>
+
+        <p id="musicMessage">
+            Disfruta este pequeño detalle acompañado
+            de una canción especial.
+        </p>
+
+        <button class="music-button"
+                id="enableMusic">
+
+            ▶ Activar música
+
+        </button>
+
+        <button class="skip-button"
+                id="skipMusic">
+
+            Continuar sin música
+
+        </button>
+
+    </div>
+
+</div>
+
+
+<!-- Control de la música -->
+
+<script>
+
+    const music = document.getElementById(
+        "backgroundMusic"
+    );
+
+    const overlay = document.getElementById(
+        "musicOverlay"
+    );
+
+    const enableButton = document.getElementById(
+        "enableMusic"
+    );
+
+    const skipButton = document.getElementById(
+        "skipMusic"
+    );
+
+    const message = document.getElementById(
+        "musicMessage"
+    );
+
+
+    // Configuración de la canción
+
+    music.volume = 0.65;
+
+    let chorusStart = 59;
+
+    let initialized = false;
+    let musicEnabled = false;
+    let musicRejected = false;
+    let starting = false;
+
+
+    // Detectar la versión de la canción
+
+    function prepareMusic() {
+
+        if (initialized) return;
+
+        // Versión corta: aproximadamente 4 minutos
+
+        if (music.duration < 300) {
+
+            chorusStart = 41;
+
+        } else {
+
+            // Versión original
+
+            chorusStart = 59;
+        }
+
+        if (music.duration > chorusStart) {
+
+            music.currentTime = chorusStart;
+
+        } else {
+
+            chorusStart = 0;
+            music.currentTime = 0;
+        }
+
+        initialized = true;
+    }
+
+
+    // Reproducir música
+
+    async function startMusic() {
+
+        if (
+            document.hidden ||
+            musicRejected ||
+            starting
+        ) return;
+
+        starting = true;
+
+        try {
+
+            if (music.readyState >= 1) {
+
+                prepareMusic();
+            }
+
+            await music.play();
+
+            // Evitar reproducción fuera de la página
+
+            if (document.hidden || musicRejected) {
+
+                music.pause();
+
+                return;
+            }
+
+            musicEnabled = true;
+
+            overlay.hidden = true;
+
+        } catch (error) {
+
+            if (
+                !document.hidden &&
+                !musicRejected
+            ) {
+
+                overlay.hidden = false;
+
+                enableButton.focus();
+            }
+
+        } finally {
+
+            starting = false;
+        }
+    }
+
+
+    // Preparar canción e iniciar automáticamente
+
+    music.addEventListener(
+        "loadedmetadata",
+        () => {
+
+            prepareMusic();
+
+            startMusic();
+        }
+    );
+
+
+    if (music.readyState >= 1) {
+
+        prepareMusic();
+
+        startMusic();
+    }
+
+
+    // Autorizar música manualmente
+
+    enableButton.addEventListener(
+        "click",
+        () => {
+
+            musicRejected = false;
+
+            startMusic();
+        }
+    );
+
+
+    // Continuar sin música
+
+    skipButton.addEventListener(
+        "click",
+        () => {
+
+            musicRejected = true;
+
+            musicEnabled = false;
+
+            music.pause();
+
+            overlay.hidden = true;
+        }
+    );
+
+
+    // Repetir la canción desde el coro
+
+    music.addEventListener(
+        "ended",
+        () => {
+
+            music.currentTime = chorusStart;
+
+            if (
+                musicEnabled &&
+                !document.hidden
+            ) {
+
+                startMusic();
+            }
+        }
+    );
+
+
+    // Pausar al salir de la página
+    // Continuar al regresar
+
+    document.addEventListener(
+        "visibilitychange",
+        () => {
+
+            if (document.hidden) {
+
+                music.pause();
+
+            } else if (
+                !musicRejected &&
+                initialized
+            ) {
+
+                startMusic();
+            }
+        }
+    );
+
+
+    // Pausar al abandonar la página
+
+    window.addEventListener(
+        "pagehide",
+        () => {
+
+            music.pause();
+        }
+    );
+
+
+    // Continuar al volver a la página
+
+    window.addEventListener(
+        "pageshow",
+        () => {
+
+            if (
+                initialized &&
+                !musicRejected
+            ) {
+
+                startMusic();
+            }
+        }
+    );
+
+
+    // Detectar problemas con el archivo MP3
+
+    music.addEventListener(
+        "error",
+        () => {
+
+            if (musicRejected) return;
+
+            message.textContent =
+                "No se pudo cargar la canción. " +
+                "Puedes continuar disfrutando las flores.";
+
+            enableButton.hidden = true;
+
+            overlay.hidden = false;
+        }
+    );
+
+</script>
+
+
+<!-- Animación optimizada de las flores -->
+
+<script src="script.js"></script>
+
+</body>
+</html>
